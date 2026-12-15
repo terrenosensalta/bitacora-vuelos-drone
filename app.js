@@ -156,8 +156,15 @@ function crearMapa(el, lat, lon, zoom = 15) {
 // ---------- Router ----------
 const rutas = {
   '': vistaLista, 'nuevo': () => vistaForm(), 'editar': id => vistaForm(id),
-  'vuelo': vistaInforme, 'informe': vistaInformeGeneral, 'ajustes': vistaAjustes,
+  'vuelo': vistaInforme, 'informe': vistaInformeGeneral, 'ajustes': vistaAjustes, 'importar': vistaImportar,
 };
+function dibujarRecorrido(mapa, v) {
+  if (!v.recorrido || v.recorrido.length < 2) return null;
+  const linea = L.polyline(v.recorrido, { color: '#c5221f', weight: 3 }).addTo(mapa);
+  L.circleMarker(v.recorrido[v.recorrido.length - 1], { radius: 5, color: '#1e8e3e' }).addTo(mapa).bindPopup('Aterrizaje');
+  mapa.fitBounds(linea.getBounds(), { padding: [25, 25], maxZoom: 18 });
+  return linea;
+}
 let salirForm = null;
 function router() {
   const [, r = '', id] = location.hash.split('/');
@@ -193,7 +200,7 @@ async function vistaLista() {
             <td>${nn ? `<span class="badge ${nab ? 'mal' : 'ok'}">${nn}${nab ? ` (${nab} pend.)` : ' ✓'}</span>` : '—'}</td></tr>`;
         }).join('')}</tbody>
       </table>
-    </div>` : `<div class="card vacio"><h1>Todavía no hay vuelos</h1><p>Cargá tu primer vuelo con el botón de abajo.</p><a class="btn" href="#/nuevo">+ Registrar vuelo</a></div>`}`;
+    </div>` : `<div class="card vacio"><h1>Todavía no hay vuelos</h1><p>Cargá tu primer vuelo con el botón de abajo.</p><div class="acciones" style="justify-content:center"><a class="btn" href="#/importar">⬆️ Importar del RC 2</a><a class="btn sec" href="#/nuevo">+ Cargar a mano</a></div></div>`}`;
   $$('#filas tr').forEach(tr => tr.onclick = () => location.hash = '#/vuelo/' + tr.dataset.id);
   const b = $('#buscar'); if (b) b.oninput = () => { const q = b.value.toLowerCase(); $$('#filas tr').forEach(tr => tr.style.display = tr.dataset.txt.includes(q) ? '' : 'none'); };
 }
@@ -306,6 +313,7 @@ async function vistaForm(id) {
     if (mover) mapa.setView([lat, lon], 16);
   };
   if (num(v.lat) != null && num(v.lon) != null) ponerPunto(v.lat, v.lon);
+  dibujarRecorrido(mapa, v);
   mapa.on('click', e => ponerPunto(e.latlng.lat, e.latlng.lng, false));
   ['lat', 'lon'].forEach(n => f.elements[n].addEventListener('change', () => { if (num(val('lat')) != null && num(val('lon')) != null) ponerPunto(val('lat'), val('lon')); }));
   $('#btnGPS').onclick = () => {
@@ -428,7 +436,8 @@ async function vistaInforme(id) {
       ${kv('Clima', esc(v.clima || '—'))}${kv('Coordenadas', v.lat != null ? `${v.lat}, ${v.lon}` : '—')}
     </div>
 
-    ${v.lat != null ? `<h2>Ubicación</h2><div id="mapaInf" class="mapa"></div>` : ''}
+    ${v.lat != null ? `<h2>Ubicación${v.recorrido ? ' y recorrido' : ''}</h2><div id="mapaInf" class="mapa"></div>` : ''}
+    ${v.importado ? `<p class="ayuda">Datos de telemetría importados del registro del RC 2 (${esc(v.importado.archivo)}, formato ${esc(v.importado.formato)}).</p>` : ''}
 
     <h2>Novedades detectadas (${(v.novedades || []).length})</h2>
     ${(v.novedades || []).map((n, i) => `
@@ -460,7 +469,8 @@ async function vistaInforme(id) {
   if (v.lat != null) {
     const m = crearMapa($('#mapaInf'), v.lat, v.lon, 16);
     L.marker([v.lat, v.lon]).addTo(m).bindPopup('Despegue');
-    const pts = [[v.lat, v.lon]];
+    const pts = [[v.lat, v.lon], ...(v.recorrido || [])];
+    dibujarRecorrido(m, v);
     [...(v.fotos || []), ...(v.novedades || []).flatMap(n => n.fotos || [])].filter(x => x.lat != null).forEach(x => {
       L.circleMarker([x.lat, x.lon], { radius: 6, color: '#d98e04' }).addTo(m).bindPopup(esc(x.nombre)); pts.push([x.lat, x.lon]);
     });
@@ -565,6 +575,74 @@ function exportarCSV(vs) {
 function descargar(blob, nombre) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// ---------- Vista: importar desde el RC 2 ----------
+function vistaImportar() {
+  let lista = [];
+  $('#app').innerHTML = `
+  <div class="card"><h1>⬆️ Importar vuelos del RC 2</h1>
+    <ol>
+      <li>Conectá el <b>RC 2 encendido</b> a la PC con el cable USB-C. Si pregunta, elegí <b>"Transferencia de archivos"</b>.</li>
+      <li>En la PC abrí: <b>DJI RC 2 → Almacenamiento interno → Android → data → dji.go.v5 → files → FlightRecord</b>.
+        Copiá los archivos <code>DJIFlightRecord_….txt</code> de los vuelos que quieras.</li>
+      <li>Entrá a <a href="https://www.phantomhelp.com/LogViewer/Upload/" target="_blank" rel="noopener">PhantomHelp Log Viewer</a>
+        (o a <a href="https://app.airdata.com" target="_blank" rel="noopener">Airdata</a>), subí el .txt y tocá <b>"Download CSV"</b>.</li>
+      <li>Elegí acá los CSV descargados (podés elegir varios a la vez).</li>
+    </ol>
+    <p class="ayuda">También acepta los CSV del programa de PC <i>dji-log-parser</i>. Los archivos se leen en tu dispositivo, no se suben a ningún lado.</p>
+    <input type="file" id="inCSV" accept=".csv,text/csv" multiple>
+  </div>
+  <div id="resultado"></div>`;
+
+  const pintar = () => {
+    const ok = lista.filter(x => x.datos);
+    $('#resultado').innerHTML = !lista.length ? '' : `
+    <div class="card"><h2>Vuelos encontrados (${ok.length})</h2>
+      <div class="tabla-wrap"><table>
+        <thead><tr><th></th><th>Archivo</th><th>Fecha</th><th>Inicio–Fin</th><th>Duración</th><th>Alt. máx</th><th>Dist. máx</th><th>Recorrido</th><th>Vel. máx</th><th>Batería</th><th>Sat.</th><th>KP</th><th>Tipo (revisar)</th></tr></thead>
+        <tbody>${lista.map((x, i) => x.error ? `<tr><td>❌</td><td>${esc(x.nombre)}</td><td colspan="11" style="color:var(--mal)">${esc(x.error)}</td></tr>` : (() => { const d = x.datos; return `
+          <tr><td>${x.duplicado ? '⚠️' : '✅'}</td><td>${esc(x.nombre)}${x.duplicado ? '<div class="ayuda">Ya estaba cargado</div>' : ''}</td><td>${fmtFecha(d.fecha)}</td><td>${d.horaInicio || '—'}–${d.horaFin || '—'}</td>
+          <td>${d.segVuelo ? fmtMin(Math.round(d.segVuelo / 60)) : '—'}</td><td>${u(d.altMax, 'm')}</td><td>${u(d.distMax, 'm')}</td><td>${u(d.distRecorrida, 'km')}</td>
+          <td>${u(d.velMax, 'km/h')}</td><td>${d.batIni ?? '—'}→${d.batFin ?? '—'}%</td><td>${d.satelites ?? '—'}</td><td>${d.kp ?? '…'}</td>
+          <td><select data-tipo="${i}">${TIPOS_VUELO.map(t => `<option ${t === d.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></td></tr>`; })()).join('')}</tbody>
+      </table></div>
+      <label style="max-width:400px;margin-top:.8rem">Lugar (para todos, opcional)<input id="impLugar" placeholder="Ej.: Lote 12 – San Lorenzo"></label>
+      <div class="acciones"><button class="btn" id="btnGuardarImp" ${ok.filter(x => !x.duplicado).length ? '' : 'disabled'}>💾 Guardar ${ok.filter(x => !x.duplicado).length} vuelo(s)</button></div>
+      <p class="ayuda">El tipo de vuelo se estima por el recorrido: revisalo. Después podés abrir cada vuelo para agregar novedades y fotos.</p>
+    </div>`;
+    $$('[data-tipo]').forEach(s => s.onchange = () => { lista[+s.dataset.tipo].datos.tipo = s.value; });
+    const b = $('#btnGuardarImp'); if (b) b.onclick = guardar;
+  };
+
+  $('#inCSV').onchange = async e => {
+    const existentes = await DB.all();
+    lista = [];
+    for (const f of e.target.files) {
+      try {
+        const datos = Importador.procesar(await f.text(), f.name);
+        const duplicado = existentes.some(v => (v.importado && v.importado.archivo === f.name) || (v.fecha === datos.fecha && v.horaInicio && v.horaInicio === datos.horaInicio));
+        lista.push({ nombre: f.name, datos, duplicado });
+      } catch (err) { lista.push({ nombre: f.name, error: err.message }); }
+    }
+    lista.sort((a, b) => ((a.datos?.inicioISO) || '').localeCompare((b.datos?.inicioISO) || ''));
+    pintar();
+    for (const x of lista.filter(x => x.datos)) { x.datos.kp = await Importador.kpEnFecha(x.datos.inicioISO); pintar(); }
+  };
+
+  async function guardar() {
+    const aj = Ajustes.get(); const lugar = $('#impLugar').value.trim();
+    let n = (await DB.all()).reduce((m, x) => Math.max(m, x.numero || 0), 0);
+    let ultimo = null, cant = 0;
+    for (const x of lista.filter(x => x.datos && !x.duplicado)) {
+      const { segVuelo, inicioISO, ...d } = x.datos;
+      const v = { id: uid(), numero: ++n, piloto: aj.piloto, drone: aj.drone, control: aj.control, lugar, ...d,
+        fotos: [], novedades: [], creado: new Date().toISOString(), actualizado: new Date().toISOString() };
+      await DB.put(v); ultimo = v; cant++;
+    }
+    toast(`${cant} vuelo(s) importado(s) ✔`);
+    location.hash = cant === 1 ? '#/editar/' + ultimo.id : '#/';
+  }
 }
 
 // ---------- Vista: ajustes ----------

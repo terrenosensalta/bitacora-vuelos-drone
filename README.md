@@ -14,6 +14,16 @@ App web para registrar vuelos de drone y generar informes. Funciona en el celula
 - **Novedades detectadas** con tipo, gravedad, descripción y fotos, y botón para **notificar** por WhatsApp, email o compartir con fotos
 - Imágenes aéreas del vuelo
 
+## Importar vuelos del RC 2
+1. Conectá el RC 2 encendido a la PC por USB-C ("Transferencia de archivos").
+2. Abrí `Android/data/dji.go.v5/files/FlightRecord` y copiá los `DJIFlightRecord_….txt`.
+3. Subilos a [PhantomHelp Log Viewer](https://www.phantomhelp.com/LogViewer/Upload/) o [Airdata](https://app.airdata.com) y descargá el CSV.
+4. En la app: **Importar** → elegí los CSV (varios a la vez).
+
+Se completan solos: fecha, hora de inicio y fin, duración, altura máxima, distancias, velocidades, batería, satélites,
+coordenadas, recorrido en el mapa, índice KP de esa fecha y un tipo de vuelo estimado (lineal / orbital).
+También acepta los CSV del programa `dji-log-parser`.
+
 ## Informes
 - **Informe por vuelo** listo para imprimir o guardar en PDF (con mapa, novedades, fotos y firma)
 - **Informe general** por período y tipo de vuelo, con totales
