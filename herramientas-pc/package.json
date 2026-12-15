@@ -1,0 +1,9 @@
+{
+  "name": "bitacora-vuelos-herramientas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Importaci\u00f3n autom\u00e1tica de vuelos del DJI RC 2",
+  "dependencies": {
+    "dji-log-parser-js": "^0.9.0"
+  }
+}

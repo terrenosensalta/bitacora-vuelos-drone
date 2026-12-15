@@ -590,7 +590,10 @@ function vistaImportar() {
         (o a <a href="https://app.airdata.com" target="_blank" rel="noopener">Airdata</a>), subí el .txt y tocá <b>"Download CSV"</b>.</li>
       <li>Elegí acá los CSV descargados (podés elegir varios a la vez).</li>
     </ol>
-    <p class="ayuda">También acepta los CSV del programa de PC <i>dji-log-parser</i>. Los archivos se leen en tu dispositivo, no se suben a ningún lado.</p>
+    <p class="ayuda">⚡ <b>Opción automática en la PC:</b> ejecutá <i>"Importar vuelos RC2"</i> (carpeta <code>herramientas-pc</code> del
+      <a href="https://github.com/terrenosensalta/bitacora-vuelos-drone" target="_blank" rel="noopener">repositorio</a>): copia los vuelos del control,
+      los convierte y te deja los CSV en <b>Documentos\Bitacora Vuelos\csv</b>. Después elegilos acá todos juntos.
+      Los archivos se leen en tu dispositivo, no se suben a ningún lado.</p>
     <input type="file" id="inCSV" accept=".csv,text/csv" multiple>
   </div>
   <div id="resultado"></div>`;

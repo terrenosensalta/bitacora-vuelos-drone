@@ -24,6 +24,16 @@ Se completan solos: fecha, hora de inicio y fin, duración, altura máxima, dist
 coordenadas, recorrido en el mapa, índice KP de esa fecha y un tipo de vuelo estimado (lineal / orbital).
 También acepta los CSV del programa `dji-log-parser`.
 
+### Opción automática (PC con Windows)
+En la carpeta [`herramientas-pc`](herramientas-pc) está **"Importar vuelos RC2.cmd"**. Con el RC 2 conectado por USB, hacé doble clic:
+1. Copia los registros nuevos del control a `Documentos\Bitacora Vuelos\registros`.
+2. Los descifra y convierte a CSV con [dji-log-parser](https://github.com/dronerefly/dji-log-parser) en `Documentos\Bitacora Vuelos\csv`.
+3. Abre esa carpeta y la página **Importar** de la app: elegí todos los CSV (los repetidos se saltean).
+
+Requisitos: [Node.js](https://nodejs.org) y una **clave gratuita de DJI** (developer.dji.com → CREATE APP → Open API → App Key).
+La primera vez la pide y la guarda cifrada en tu usuario de Windows. Para cambiarla: `Importar-vuelos-RC2.ps1 -CambiarClave`.
+Si el control no aparece, copiá los `.txt` a mano y ejecutá `Importar-vuelos-RC2.ps1 -Carpeta "ruta"`.
+
 ## Informes
 - **Informe por vuelo** listo para imprimir o guardar en PDF (con mapa, novedades, fotos y firma)
 - **Informe general** por período y tipo de vuelo, con totales
